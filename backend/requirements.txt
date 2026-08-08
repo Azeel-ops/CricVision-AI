@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pandas
+numpy
+sqlalchemy
+psycopg2-binary
+scikit-learn
+requests
+python-dotenv
