@@ -22,6 +22,48 @@ function AIInsights() {
   const [error, setError] = useState("");
 
 
+  // =========================================================
+  // WHAT-IF SIMULATOR
+  // =========================================================
+
+  const [target, setTarget] = useState("");
+  const [currentScore, setCurrentScore] = useState("");
+  const [oversRemaining, setOversRemaining] = useState("");
+  const [wicketsInHand, setWicketsInHand] = useState("");
+
+  const [whatIfData, setWhatIfData] = useState(null);
+  const [whatIfLoading, setWhatIfLoading] = useState(false);
+
+
+  // =========================================================
+  // FANTASY XI
+  // =========================================================
+
+  const [fantasyXI, setFantasyXI] = useState(null);
+  const [fantasyLoading, setFantasyLoading] = useState(false);
+
+
+  // =========================================================
+  // BEST PLAYING XI
+  // =========================================================
+
+  const [bestXI, setBestXI] = useState(null);
+  const [bestXILoading, setBestXILoading] = useState(false);
+
+
+  // =========================================================
+  // AI CHAT
+  // =========================================================
+
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatResponse, setChatResponse] = useState(null);
+  const [chatLoading, setChatLoading] = useState(false);
+
+
+  // =========================================================
+  // LOAD TEAMS
+  // =========================================================
+
   useEffect(() => {
     fetch(`${API_BASE_URL}/teams`)
       .then((response) => {
@@ -44,6 +86,10 @@ function AIInsights() {
   }, []);
 
 
+  // =========================================================
+  // TEAM VALIDATION
+  // =========================================================
+
   const validateTeams = () => {
     if (!team1 || !team2) {
       setError("Please select both teams.");
@@ -58,6 +104,10 @@ function AIInsights() {
     return true;
   };
 
+
+  // =========================================================
+  // MATCH WINNER PREDICTION
+  // =========================================================
 
   const predictWinner = async () => {
     if (!validateTeams()) {
@@ -100,6 +150,10 @@ function AIInsights() {
   };
 
 
+  // =========================================================
+  // TEAM STRENGTH ANALYSIS
+  // =========================================================
+
   const analyseStrength = async () => {
     if (!validateTeams()) {
       return;
@@ -141,6 +195,210 @@ function AIInsights() {
   };
 
 
+  // =========================================================
+  // WHAT-IF SIMULATOR
+  // =========================================================
+
+  const simulateScenario = async () => {
+    if (!validateTeams()) {
+      return;
+    }
+
+    if (
+      target === "" ||
+      currentScore === "" ||
+      oversRemaining === "" ||
+      wicketsInHand === ""
+    ) {
+      setError(
+        "Please enter all What-If Simulator values."
+      );
+      return;
+    }
+
+    try {
+      setWhatIfLoading(true);
+      setError("");
+      setWhatIfData(null);
+
+      const response = await fetch(
+        `${API_BASE_URL}/what-if?batting_team=${encodeURIComponent(
+          team1
+        )}&bowling_team=${encodeURIComponent(
+          team2
+        )}&target=${encodeURIComponent(
+          target
+        )}&current_score=${encodeURIComponent(
+          currentScore
+        )}&overs_remaining=${encodeURIComponent(
+          oversRemaining
+        )}&wickets_in_hand=${encodeURIComponent(
+          wicketsInHand
+        )}`
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+
+        throw new Error(
+          errorData.detail ||
+          "Unable to simulate scenario."
+        );
+      }
+
+      const data = await response.json();
+
+      setWhatIfData(data);
+
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+        "Unable to simulate scenario."
+      );
+
+    } finally {
+      setWhatIfLoading(false);
+    }
+  };
+
+
+  // =========================================================
+  // FANTASY XI
+  // =========================================================
+
+  const generateFantasyXI = async () => {
+    if (!validateTeams()) {
+      return;
+    }
+
+    try {
+      setFantasyLoading(true);
+      setError("");
+      setFantasyXI(null);
+
+      const response = await fetch(
+        `${API_BASE_URL}/ai/fantasy-xi?team1=${encodeURIComponent(
+          team1
+        )}&team2=${encodeURIComponent(team2)}`
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+
+        throw new Error(
+          errorData.detail ||
+          "Unable to generate Fantasy XI."
+        );
+      }
+
+      const data = await response.json();
+
+      setFantasyXI(data);
+
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+        "Unable to generate Fantasy XI."
+      );
+
+    } finally {
+      setFantasyLoading(false);
+    }
+  };
+
+
+  // =========================================================
+  // BEST PLAYING XI
+  // =========================================================
+
+  const generateBestXI = async (team) => {
+    if (!team) {
+      setError("Please select a team first.");
+      return;
+    }
+
+    try {
+      setBestXILoading(true);
+      setError("");
+      setBestXI(null);
+
+      const response = await fetch(
+        `${API_BASE_URL}/ai/best-playing-xi?team=${encodeURIComponent(
+          team
+        )}`
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+
+        throw new Error(
+          errorData.detail ||
+          "Unable to generate Best Playing XI."
+        );
+      }
+
+      const data = await response.json();
+
+      setBestXI(data);
+
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+        "Unable to generate Best Playing XI."
+      );
+
+    } finally {
+      setBestXILoading(false);
+    }
+  };
+
+
+  // =========================================================
+  // AI CHAT
+  // =========================================================
+
+  const askAI = async () => {
+    if (!chatQuestion.trim()) {
+      setError("Please enter a cricket question.");
+      return;
+    }
+
+    try {
+      setChatLoading(true);
+      setError("");
+      setChatResponse(null);
+
+      const response = await fetch(
+        `${API_BASE_URL}/ai/chat?question=${encodeURIComponent(
+          chatQuestion
+        )}`
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+
+        throw new Error(
+          errorData.detail ||
+          "Unable to get AI response."
+        );
+      }
+
+      const data = await response.json();
+
+      setChatResponse(data);
+
+    } catch (requestError) {
+      setError(
+        requestError.message ||
+        "Unable to get AI response."
+      );
+
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+
   return (
     <div className="app-layout">
 
@@ -157,12 +415,16 @@ function AIInsights() {
           <div className="panel-heading">
 
             <div>
-              <h2>🤖 AI Insights</h2>
+
+              <h2>
+                🤖 AI Insights
+              </h2>
 
               <p>
                 Data-driven men's T20 match intelligence
                 using CricVision historical analytics.
               </p>
+
             </div>
 
           </div>
@@ -175,7 +437,9 @@ function AIInsights() {
           )}
 
 
-          {/* TEAM SELECTION */}
+          {/* =================================================
+              TEAM SELECTION
+          ================================================= */}
 
           <div
             className="team-controls"
@@ -188,14 +452,19 @@ function AIInsights() {
               value={team1}
               onChange={(event) => {
                 setTeam1(event.target.value);
+
                 setPrediction(null);
                 setStrengthData(null);
+                setWhatIfData(null);
+                setFantasyXI(null);
+                setBestXI(null);
+
                 setError("");
               }}
             >
 
               <option value="">
-                Select Team 1
+                Select Team 1 / Batting Team
               </option>
 
               {teams.map((team) => (
@@ -219,14 +488,19 @@ function AIInsights() {
               value={team2}
               onChange={(event) => {
                 setTeam2(event.target.value);
+
                 setPrediction(null);
                 setStrengthData(null);
+                setWhatIfData(null);
+                setFantasyXI(null);
+                setBestXI(null);
+
                 setError("");
               }}
             >
 
               <option value="">
-                Select Team 2
+                Select Team 2 / Bowling Team
               </option>
 
               {teams.map((team) => (
@@ -243,13 +517,11 @@ function AIInsights() {
           </div>
 
 
-          {/* MATCH WINNER PREDICTION */}
+          {/* =================================================
+              MATCH WINNER PREDICTION
+          ================================================= */}
 
-          <div
-            style={{
-              marginTop: "35px"
-            }}
-          >
+          <div style={{ marginTop: "35px" }}>
 
             <h2>
               🏆 Match Winner Prediction
@@ -279,11 +551,7 @@ function AIInsights() {
 
 
             {prediction && (
-              <div
-                style={{
-                  marginTop: "25px"
-                }}
-              >
+              <div style={{ marginTop: "25px" }}>
 
                 <div className="panel-heading">
 
@@ -384,30 +652,17 @@ function AIInsights() {
 
                 </div>
 
-
-                <p
-                  style={{
-                    marginTop: "18px"
-                  }}
-                >
-                  Version 1.0 uses men's T20 data:
-                  60% overall historical performance and
-                  40% head-to-head performance.
-                </p>
-
               </div>
             )}
 
           </div>
 
 
-          {/* TEAM STRENGTH ANALYSIS */}
+          {/* =================================================
+              TEAM STRENGTH
+          ================================================= */}
 
-          <div
-            style={{
-              marginTop: "45px"
-            }}
-          >
+          <div style={{ marginTop: "45px" }}>
 
             <h2>
               💪 Team Strength Analysis
@@ -436,11 +691,7 @@ function AIInsights() {
 
 
             {strengthData && (
-              <div
-                style={{
-                  marginTop: "25px"
-                }}
-              >
+              <div style={{ marginTop: "25px" }}>
 
                 <div className="panel-heading">
 
@@ -509,28 +760,6 @@ function AIInsights() {
 
                   <div>
                     <span>
-                      {strengthData.team1.name} Losses
-                    </span>
-
-                    <strong>
-                      {strengthData.team1.losses}
-                    </strong>
-                  </div>
-
-
-                  <div>
-                    <span>
-                      {strengthData.team2.name} Losses
-                    </span>
-
-                    <strong>
-                      {strengthData.team2.losses}
-                    </strong>
-                  </div>
-
-
-                  <div>
-                    <span>
                       {strengthData.team1.name} Win Rate
                     </span>
 
@@ -580,70 +809,709 @@ function AIInsights() {
           </div>
 
 
-          {/* FUTURE FEATURES */}
+          {/* =================================================
+              WHAT-IF SIMULATOR
+          ================================================= */}
 
-          <div
-            style={{
-              marginTop: "45px"
-            }}
-          >
+          <div style={{ marginTop: "50px" }}>
 
             <h2>
-              Future AI Features
+              🧪 What-If Simulator
             </h2>
 
+            <p
+              style={{
+                marginTop: "8px",
+                marginBottom: "20px"
+              }}
+            >
+              Change the chase situation and estimate how
+              team strength, required run rate and wickets
+              affect the predicted outcome.
+            </p>
 
-            <div
-              className="team-result-grid"
+
+            <div className="team-result-grid">
+
+              <div>
+
+                <span>
+                  Target
+                </span>
+
+                <input
+                  type="number"
+                  placeholder="Example: 180"
+                  value={target}
+                  onChange={(event) =>
+                    setTarget(event.target.value)
+                  }
+                />
+
+              </div>
+
+
+              <div>
+
+                <span>
+                  Current Score
+                </span>
+
+                <input
+                  type="number"
+                  placeholder="Example: 120"
+                  value={currentScore}
+                  onChange={(event) =>
+                    setCurrentScore(event.target.value)
+                  }
+                />
+
+              </div>
+
+
+              <div>
+
+                <span>
+                  Overs Remaining
+                </span>
+
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="Example: 6"
+                  value={oversRemaining}
+                  onChange={(event) =>
+                    setOversRemaining(event.target.value)
+                  }
+                />
+
+              </div>
+
+
+              <div>
+
+                <span>
+                  Wickets In Hand
+                </span>
+
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  placeholder="Example: 7"
+                  value={wicketsInHand}
+                  onChange={(event) =>
+                    setWicketsInHand(event.target.value)
+                  }
+                />
+
+              </div>
+
+            </div>
+
+
+            <button
+              onClick={simulateScenario}
+              disabled={whatIfLoading}
               style={{
                 marginTop: "20px"
               }}
             >
+              {
+                whatIfLoading
+                  ? "Simulating..."
+                  : "Simulate Scenario"
+              }
+            </button>
 
-              <div>
-                <span>
-                  Fantasy XI Generator
-                </span>
 
-                <strong>
-                  Coming Soon
-                </strong>
+            {whatIfData && (
+              <div style={{ marginTop: "30px" }}>
+
+                <div className="panel-heading">
+
+                  <div>
+
+                    <h2>
+                      {whatIfData.batting_team} Win Probability:{" "}
+                      {whatIfData.win_probability}%
+                    </h2>
+
+                    <p>
+                      {whatIfData.situation}
+                    </p>
+
+                  </div>
+
+                </div>
+
+
+                <div className="team-result-grid">
+
+                  <div>
+                    <span>
+                      Runs Required
+                    </span>
+
+                    <strong>
+                      {whatIfData.runs_required}
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Balls Remaining
+                    </span>
+
+                    <strong>
+                      {whatIfData.balls_remaining}
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Required Run Rate
+                    </span>
+
+                    <strong>
+                      {whatIfData.required_run_rate}
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Wickets In Hand
+                    </span>
+
+                    <strong>
+                      {whatIfData.wickets_in_hand}
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      {whatIfData.batting_team} Historical Win Rate
+                    </span>
+
+                    <strong>
+                      {whatIfData.batting_team_historical_win_rate}%
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      {whatIfData.bowling_team} Historical Win Rate
+                    </span>
+
+                    <strong>
+                      {whatIfData.bowling_team_historical_win_rate}%
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Team Strength Adjustment
+                    </span>
+
+                    <strong>
+                      {whatIfData.team_strength_adjustment}
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Win Probability
+                    </span>
+
+                    <strong>
+                      {whatIfData.win_probability}%
+                    </strong>
+                  </div>
+
+
+                  <div>
+                    <span>
+                      Loss Probability
+                    </span>
+
+                    <strong>
+                      {whatIfData.loss_probability}%
+                    </strong>
+                  </div>
+
+                </div>
+
+
+                <p
+                  style={{
+                    marginTop: "18px"
+                  }}
+                >
+                  Model: {whatIfData.model_version}
+                </p>
+
               </div>
+            )}
+
+          </div>
 
 
-              <div>
-                <span>
-                  Best Playing XI
-                </span>
+          {/* =================================================
+              FANTASY XI
+          ================================================= */}
 
-                <strong>
-                  Coming Soon
-                </strong>
+          <div style={{ marginTop: "50px" }}>
+
+            <h2>
+              🏏 Fantasy XI Generator
+            </h2>
+
+            <p
+              style={{
+                marginTop: "8px",
+                marginBottom: "18px"
+              }}
+            >
+              Generate a balanced XI using real men's T20
+              batting and bowling statistics.
+            </p>
+
+
+            <button
+              onClick={generateFantasyXI}
+              disabled={fantasyLoading}
+            >
+              {
+                fantasyLoading
+                  ? "Generating..."
+                  : "Generate Fantasy XI"
+              }
+            </button>
+
+
+            {fantasyXI && (
+              <div style={{ marginTop: "30px" }}>
+
+                <div className="panel-heading">
+
+                  <div>
+
+                    <h2>
+                      Fantasy XI
+                    </h2>
+
+                    <p>
+                      {fantasyXI.team1} vs {fantasyXI.team2}
+                    </p>
+
+                    <p>
+                      {fantasyXI.scope}
+                    </p>
+
+                  </div>
+
+                </div>
+
+
+                <div className="team-result-grid">
+
+                  <div>
+                    <span>Batters</span>
+                    <strong>
+                      {fantasyXI.role_balance?.batters ?? 0}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>All-Rounders</span>
+                    <strong>
+                      {fantasyXI.role_balance?.all_rounders ?? 0}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Bowlers</span>
+                    <strong>
+                      {fantasyXI.role_balance?.bowlers ?? 0}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>
+                      {fantasyXI.team1} Players
+                    </span>
+                    <strong>
+                      {fantasyXI.team1_selected_players}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>
+                      {fantasyXI.team2} Players
+                    </span>
+                    <strong>
+                      {fantasyXI.team2_selected_players}
+                    </strong>
+                  </div>
+
+                </div>
+
+
+                <div style={{ marginTop: "25px" }}>
+
+                  {fantasyXI.fantasy_xi.map(
+                    (player, index) => (
+
+                      <div
+                        key={`${player.player_name}-${index}`}
+                        style={{
+                          marginBottom: "14px",
+                          padding: "15px",
+                          borderRadius: "12px"
+                        }}
+                      >
+
+                        <h3>
+                          {index + 1}. {player.player_name}
+                        </h3>
+
+                        <p>
+                          Team: {player.team_name}
+                        </p>
+
+                        <p>
+                          Role: {player.role}
+                        </p>
+
+                        <p>
+                          Runs: {player.runs}
+                          {" | "}
+                          Bat Avg: {player.batting_average}
+                          {" | "}
+                          SR: {player.strike_rate}
+                        </p>
+
+                        <p>
+                          Wickets: {player.wickets}
+                          {" | "}
+                          Economy: {player.economy_rate}
+                        </p>
+
+                        <strong>
+                          Fantasy Score: {player.fantasy_score}
+                        </strong>
+
+                      </div>
+
+                    )
+                  )}
+
+                </div>
+
               </div>
+            )}
+
+          </div>
 
 
-              <div>
-                <span>
-                  Player Recommendation
-                </span>
+          {/* =================================================
+              BEST PLAYING XI
+          ================================================= */}
 
-                <strong>
-                  Coming Soon
-                </strong>
-              </div>
+          <div style={{ marginTop: "50px" }}>
+
+            <h2>
+              ⭐ Best Playing XI
+            </h2>
+
+            <p
+              style={{
+                marginTop: "8px",
+                marginBottom: "18px"
+              }}
+            >
+              Generate the strongest balanced XI for one
+              selected team using real batting and bowling
+              performance.
+            </p>
 
 
-              <div>
-                <span>
-                  AI Chat Assistant
-                </span>
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+                flexWrap: "wrap"
+              }}
+            >
 
-                <strong>
-                  Coming Soon
-                </strong>
-              </div>
+              <button
+                onClick={() => generateBestXI(team1)}
+                disabled={bestXILoading || !team1}
+              >
+                {
+                  bestXILoading
+                    ? "Generating..."
+                    : `Best XI - ${team1 || "Team 1"}`
+                }
+              </button>
+
+
+              <button
+                onClick={() => generateBestXI(team2)}
+                disabled={bestXILoading || !team2}
+              >
+                {
+                  bestXILoading
+                    ? "Generating..."
+                    : `Best XI - ${team2 || "Team 2"}`
+                }
+              </button>
 
             </div>
+
+
+            {bestXI && (
+              <div style={{ marginTop: "30px" }}>
+
+                <div className="panel-heading">
+
+                  <div>
+
+                    <h2>
+                      Best Playing XI - {bestXI.team}
+                    </h2>
+
+                    <p>
+                      {bestXI.scope}
+                    </p>
+
+                  </div>
+
+                </div>
+
+
+                <div className="team-result-grid">
+
+                  <div>
+                    <span>Batters</span>
+                    <strong>
+                      {bestXI.role_balance?.batters ?? 0}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>All-Rounders</span>
+                    <strong>
+                      {bestXI.role_balance?.all_rounders ?? 0}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Bowlers</span>
+                    <strong>
+                      {bestXI.role_balance?.bowlers ?? 0}
+                    </strong>
+                  </div>
+
+                </div>
+
+
+                <div style={{ marginTop: "25px" }}>
+
+                  {bestXI.best_playing_xi.map(
+                    (player, index) => (
+
+                      <div
+                        key={`${player.player_name}-${index}`}
+                        style={{
+                          marginBottom: "14px",
+                          padding: "15px",
+                          borderRadius: "12px"
+                        }}
+                      >
+
+                        <h3>
+                          {index + 1}. {player.player_name}
+                        </h3>
+
+                        <p>
+                          Role: {player.role}
+                        </p>
+
+                        <p>
+                          Matches: {player.matches}
+                          {" | "}
+                          Runs: {player.runs}
+                          {" | "}
+                          SR: {player.strike_rate}
+                        </p>
+
+                        <p>
+                          Bat Avg: {player.batting_average}
+                          {" | "}
+                          Wickets: {player.wickets}
+                          {" | "}
+                          Economy: {player.economy_rate}
+                        </p>
+
+                        <strong>
+                          Best XI Score: {player.best_xi_score}
+                        </strong>
+
+                      </div>
+
+                    )
+                  )}
+
+                </div>
+
+              </div>
+            )}
+
+          </div>
+
+
+          {/* =================================================
+              AI CHAT ASSISTANT
+          ================================================= */}
+
+          <div style={{ marginTop: "50px" }}>
+
+            <h2>
+              💬 CricVision AI Chat Assistant
+            </h2>
+
+            <p
+              style={{
+                marginTop: "8px",
+                marginBottom: "18px"
+              }}
+            >
+              Ask natural-language cricket questions using
+              CricVision's real historical database.
+            </p>
+
+
+            <div
+              style={{
+                display: "flex",
+                gap: "12px",
+                flexWrap: "wrap"
+              }}
+            >
+
+              <input
+                type="text"
+                value={chatQuestion}
+                placeholder="Example: Show me the stats of MS Dhoni"
+                onChange={(event) =>
+                  setChatQuestion(event.target.value)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    askAI();
+                  }
+                }}
+                style={{
+                  flex: "1",
+                  minWidth: "280px"
+                }}
+              />
+
+
+              <button
+                onClick={askAI}
+                disabled={chatLoading}
+              >
+                {
+                  chatLoading
+                    ? "Thinking..."
+                    : "Ask CricVision AI"
+                }
+              </button>
+
+            </div>
+
+
+            <div
+              style={{
+                marginTop: "15px"
+              }}
+            >
+
+              <p>
+                Try:
+              </p>
+
+              <p>
+                Show me the stats of MS Dhoni
+              </p>
+
+              <p>
+                What is MS Dhoni strike rate?
+              </p>
+
+              <p>
+                Compare MS Dhoni and V Kohli
+              </p>
+
+              <p>
+                Show India vs Australia head-to-head
+              </p>
+
+            </div>
+
+
+            {chatResponse && (
+              <div
+                style={{
+                  marginTop: "25px",
+                  padding: "20px",
+                  borderRadius: "14px"
+                }}
+              >
+
+                <h3>
+                  🧑 You
+                </h3>
+
+                <p>
+                  {chatResponse.question}
+                </p>
+
+
+                <h3
+                  style={{
+                    marginTop: "20px"
+                  }}
+                >
+                  🤖 CricVision AI
+                </h3>
+
+                <p>
+                  {chatResponse.answer}
+                </p>
+
+
+                {chatResponse.source && (
+                  <p
+                    style={{
+                      marginTop: "15px"
+                    }}
+                  >
+                    Source: {chatResponse.source}
+                  </p>
+                )}
+
+              </div>
+            )}
 
           </div>
 

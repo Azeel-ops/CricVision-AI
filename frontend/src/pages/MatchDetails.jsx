@@ -3,506 +3,1147 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
-import "../styles/dashboard.css";
 import { API_BASE_URL } from "../config/api";
+
+import "../styles/dashboard.css";
+
+
 function MatchDetails() {
+
   const { matchId, slug } = useParams();
   const navigate = useNavigate();
 
-  const [matchData, setMatchData] = useState(null);
-  const [matchFacts, setMatchFacts] = useState(null);
-  const [intelligence, setIntelligence] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
+  const [facts, setFacts] = useState(null);
+  const [scorecard, setScorecard] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const loadMatchDetails = async () => {
-     try {
-    if (!matchData) {
-        setLoading(true);
+
+  // =========================================================
+  // EXTRACT API DATA
+  // =========================================================
+
+  const extractData = (json) => {
+
+    if (json?.data?.data !== undefined) {
+      return json.data.data;
     }
 
-    setError("");
+    if (json?.data !== undefined) {
+      return json.data;
+    }
+
+    return json;
+  };
+
+
+  // =========================================================
+  // LOAD MATCH DETAILS
+  // =========================================================
+
+  useEffect(() => {
+
+    const loadMatchDetails = async () => {
+
+      try {
+
+        setLoading(true);
+        setError("");
+
+
+        const safeSlug =
+          encodeURIComponent(slug || "match");
+
 
         const [
-  scorecardResponse,
-  factsResponse,
-  intelligenceResponse,
-] = await Promise.all([
-  fetch(
-    `${API_BASE_URL}/live-scorecard/${matchId}/${encodeURIComponent(
-      slug
-    )}`
-  ),
-  fetch(
-    `${API_BASE_URL}/match-facts/${matchId}/${encodeURIComponent(
-      slug
-    )}`
-  ),
-  fetch(
-    `${API_BASE_URL}/match-intelligence/${matchId}/${encodeURIComponent(
-      slug
-    )}`
-  ),
-]);
+          factsResponse,
+          scorecardResponse
+        ] = await Promise.allSettled([
 
-if (
-  !scorecardResponse.ok ||
-  !factsResponse.ok ||
-  !intelligenceResponse.ok
-) {
-  throw new Error("Unable to load match details");
-}
+          fetch(
+            `${API_BASE_URL}/match-facts/${matchId}/${safeSlug}`
+          ),
 
-const scorecardResult = await scorecardResponse.json();
-const factsResult = await factsResponse.json();
-const intelligenceResult = await intelligenceResponse.json();
-if (!scorecardResult.success) {
-  throw new Error(
-    scorecardResult.message || "Scorecard unavailable"
-  );
-}
+          fetch(
+            `${API_BASE_URL}/live-scorecard/${matchId}/${safeSlug}`
+          )
 
-setMatchData(scorecardResult.data || scorecardResult);
-setMatchFacts(factsResult.data || factsResult);
-setIntelligence(
-  intelligenceResult.data || intelligenceResult
-);
-setLastUpdated(new Date());
+        ]);
+
+
+        // MATCH FACTS
+
+        if (
+          factsResponse.status === "fulfilled" &&
+          factsResponse.value.ok
+        ) {
+
+          const json =
+            await factsResponse.value.json();
+
+          if (json?.success !== false) {
+
+            setFacts(
+              extractData(json)
+            );
+
+          }
+
+        }
+
+
+        // SCORECARD
+
+        if (
+          scorecardResponse.status === "fulfilled" &&
+          scorecardResponse.value.ok
+        ) {
+
+          const json =
+            await scorecardResponse.value.json();
+
+          if (json?.success !== false) {
+
+            setScorecard(
+              extractData(json)
+            );
+
+          }
+
+        }
+
+
       } catch (requestError) {
+
         console.error(requestError);
-        setError("Unable to load match details.");
+
+        setError(
+          "Unable to load match details."
+        );
+
       } finally {
+
         setLoading(false);
+
       }
+
     };
+
 
     loadMatchDetails();
 
-const refreshTimer = setInterval(() => {
-  loadMatchDetails();
-}, 15000);
+  }, [matchId, slug]);
 
-return () => clearInterval(refreshTimer);
-}, [matchId, slug]);
 
-  const header = matchData?.match_header || {};
-  const factsInfo = matchFacts?.match_info || {};
-const venueDetails = matchFacts?.venue_details || {};
+  // =========================================================
+  // MATCH OBJECT
+  // =========================================================
 
-const seriesInfo = matchFacts?.series || {};
+  const match =
+    facts?.match ||
+    facts?.match_info ||
+    facts ||
+    {};
 
-const seriesName =
-  factsInfo.series_name ||
-  seriesInfo.name ||
-  header.series_name ||
-  "Not available";
 
-const ground =
-  venueDetails.ground ||
-  factsInfo.ground ||
-  "Not available";
+  // =========================================================
+  // TEAM DATA
+  // CricLive + Big Balls support
+  // =========================================================
 
-const city =
-  venueDetails.city ||
-  factsInfo.city ||
-  "Not available";
+  const firstTeam =
+    match?.first_team ||
+    match?.home ||
+    scorecard?.first_team ||
+    scorecard?.home ||
+    {};
 
-const umpires =
-    factsInfo.umpires ||
+
+  const secondTeam =
+    match?.second_team ||
+    match?.away ||
+    scorecard?.second_team ||
+    scorecard?.away ||
+    {};
+
+
+  const firstTeamName =
+    firstTeam?.full_name ||
+    firstTeam?.name ||
+    "Team 1";
+
+
+  const secondTeamName =
+    secondTeam?.full_name ||
+    secondTeam?.name ||
+    "Team 2";
+
+
+  // =========================================================
+  // SCORE DATA
+  // =========================================================
+
+  const score =
+    match?.score ||
+    scorecard?.score ||
+    {};
+
+
+  const firstScore =
+    firstTeam?.score ||
+    score?.home ||
+    score?.team1 ||
+    "-";
+
+
+  const secondScore =
+    secondTeam?.score ||
+    score?.away ||
+    score?.team2 ||
+    "-";
+
+
+  // =========================================================
+  // MATCH STATUS
+  // =========================================================
+
+  const status =
+    match?.status_detail ||
+    match?.state ||
+    match?.short_status ||
+    match?.status ||
     "Not available";
 
-const referee =
-    factsInfo.referee ||
-    factsInfo.match_referee ||
+
+  const formatStatus = () => {
+
+    if (status === "live") {
+      return "🔴 LIVE";
+    }
+
+    if (status === "scheduled") {
+      return "📅 UPCOMING";
+    }
+
+    if (status === "finished") {
+      return "✅ COMPLETED";
+    }
+
+    return status;
+  };
+
+
+  // =========================================================
+  // DATE / TIME
+  // =========================================================
+
+  const formatDate = (value) => {
+
+    if (!value) {
+      return "Not available";
+    }
+
+    try {
+
+      return new Date(value)
+        .toLocaleString();
+
+    } catch {
+
+      return value;
+
+    }
+
+  };
+
+
+  // =========================================================
+  // VENUE
+  // =========================================================
+
+  const venue =
+    match?.venue?.name ||
+    match?.venue ||
+    scorecard?.venue?.name ||
+    scorecard?.venue ||
     "Not available";
-const venue =
-  header.venue ||
-  factsInfo.venue ||
-  venueDetails.ground ||
-  "Not available";
-  const innings = matchData?.innings || [];
-const live = matchData?.live || {};
-const striker = live?.batter_striker || {};
-const nonStriker = live?.batter_non_striker || {};
-const bowler = live?.bowler_striker || {};
-const nonStrikerBowler = live?.bowler_non_striker || {};
-const partnership = live?.partnership || {};
-const currentInnings = innings[innings.length - 1] || {};
 
-const currentScore = intelligence?.current_score ?? 0;
-const target = intelligence?.target;
-const runsNeeded = intelligence?.runs_needed;
-const oversRemaining = intelligence?.overs_remaining;
-const requiredRunRate = intelligence?.required_run_rate;
-const wicketsRemaining = intelligence?.wickets_remaining;
-const matchState = intelligence?.match_state;
-const pressure = intelligence?.pressure;
-const prediction = intelligence?.prediction;
-const currentRunRate = intelligence?.current_run_rate;
 
-const aiInsight =
-  matchState === "COMPLETED"
-    ? prediction || "Match completed."
-    : `${prediction || "Analysis unavailable"}
+  const city =
+    match?.venue?.city ||
+    match?.city ||
+    match?.venue_city ||
+    scorecard?.city ||
+    "";
 
-Pressure: ${pressure || "-"}
 
-Required Run Rate: ${requiredRunRate ?? "-"}
+  // =========================================================
+  // SERIES / LEAGUE
+  // =========================================================
 
-Current Run Rate: ${currentRunRate ?? "-"}`;
+  const seriesName =
+    match?.series_name ||
+    match?.league ||
+    match?.series ||
+    "Cricket Match";
+
+
+  // =========================================================
+  // FORMAT
+  // =========================================================
+
+  const matchFormat =
+    match?.format ||
+    match?.match_type ||
+    match?.league ||
+    "Cricket";
+
+
+  // =========================================================
+  // INNINGS
+  // =========================================================
+
+  const innings =
+    scorecard?.innings ||
+    scorecard?.scorecard ||
+    match?.innings ||
+    [];
+
+
+  // =========================================================
+  // BATTING ROWS
+  // =========================================================
+
+  const battingRows = [];
+
+
+  if (Array.isArray(innings)) {
+
+    innings.forEach((inning) => {
+
+      const batting =
+        inning?.batting ||
+        inning?.batsmen ||
+        inning?.batters ||
+        [];
+
+
+      if (Array.isArray(batting)) {
+
+        batting.forEach((player) => {
+
+          battingRows.push(player);
+
+        });
+
+      }
+
+    });
+
+  }
+
+
+  // =========================================================
+  // BOWLING ROWS
+  // =========================================================
+
+  const bowlingRows = [];
+
+
+  if (Array.isArray(innings)) {
+
+    innings.forEach((inning) => {
+
+      const bowling =
+        inning?.bowling ||
+        inning?.bowlers ||
+        [];
+
+
+      if (Array.isArray(bowling)) {
+
+        bowling.forEach((player) => {
+
+          bowlingRows.push(player);
+
+        });
+
+      }
+
+    });
+
+  }
+
+
+  // =========================================================
+  // LOADING
+  // =========================================================
+
+  if (loading) {
+
+    return (
+
+      <div className="app-layout">
+
+        <Sidebar />
+
+        <main className="main-content">
+
+          <Topbar />
+
+          <section className="dashboard-panel">
+
+            <p>
+              Loading match details...
+            </p>
+
+          </section>
+
+        </main>
+
+      </div>
+
+    );
+
+  }
+
+
+  // =========================================================
+  // PAGE
+  // =========================================================
+
   return (
+
     <div className="app-layout">
+
+
       <Sidebar />
 
+
       <main className="main-content">
+
+
         <Topbar />
 
-        <button
-          className="match-back-button"
-          onClick={() => navigate("/live-matches")}
-        >
-          ← Back to Match Centre
-        </button>
 
-        {loading && (
-          <section className="dashboard-panel">
-            <p>Loading match details...</p>
-          </section>
-        )}
+        <section className="dashboard-panel">
 
-        {error && <div className="error-message">{error}</div>}
 
-        {!loading && !error && matchData && (
-          <>
-            <section className="dashboard-panel match-header-panel">
-              <div className="match-title-row">
-                <div>
-                  <span className="match-format-badge">
-                    {header.format || "Cricket"}
-                  </span>
+          {/* BACK */}
 
-                  <h1>{header.description || "Match Details"}</h1>
+          <button
 
-                  <p className="match-current-status">
-                    {header.status || header.state || "Status unavailable"}
-                  </p>
+            onClick={() =>
+              navigate("/live-matches")
+            }
+
+            style={{
+              marginBottom: "22px"
+            }}
+
+          >
+
+            ← Back to Match Centre
+
+          </button>
+
+
+
+          {
+            error &&
+            (
+
+              <div className="error-message">
+
+                {error}
+
+              </div>
+
+            )
+          }
+
+
+
+          {
+            !facts ? (
+
+              <div className="empty-match-state">
+
+                <h2>
+                  Match details not available
+                </h2>
+
+              </div>
+
+            ) : (
+
+              <>
+
+
+                {/* ===========================================
+                    HEADER
+                =========================================== */}
+
+                <div className="panel-heading">
+
+
+                  <div>
+
+
+                    <h2>
+
+                      🏏 {firstTeamName}
+                      {" vs "}
+                      {secondTeamName}
+
+                    </h2>
+
+
+                    <p>
+                      {seriesName}
+                    </p>
+
+
+                    <p
+                      style={{
+                        marginTop: "8px"
+                      }}
+                    >
+
+                      {formatStatus()}
+
+                    </p>
+
+
+                  </div>
+
+
                 </div>
+
+
+
+                {/* ===========================================
+                    MAIN SCORE
+                =========================================== */}
 
                 <div
-                  className={
-                    header.complete
-                      ? "match-state completed"
-                      : "match-state live"
-                  }
+
+                  className="team-result-grid"
+
+                  style={{
+                    marginTop: "25px"
+                  }}
+
                 >
-                  {header.complete ? "COMPLETED" : "IN PROGRESS"}
+
+
+                  <div>
+
+                    <span>
+                      {firstTeamName}
+                    </span>
+
+                    <strong>
+                      {firstScore}
+                    </strong>
+
+                  </div>
+
+
+
+                  <div>
+
+                    <span>
+                      {secondTeamName}
+                    </span>
+
+                    <strong>
+                      {secondScore}
+                    </strong>
+
+                  </div>
+
+
                 </div>
-              </div>
 
-              <div className="match-information-grid">
-                <div>
-                  <span>Match ID</span>
-                  <strong>{header.match_id || matchId}</strong>
+
+
+                {/* ===========================================
+                    MATCH INFORMATION
+                =========================================== */}
+
+                <div
+                  style={{
+                    marginTop: "35px"
+                  }}
+                >
+
+
+                  <h2>
+                    📋 Match Information
+                  </h2>
+
+
+                  <div
+
+                    className="team-result-grid"
+
+                    style={{
+                      marginTop: "18px"
+                    }}
+
+                  >
+
+
+                    <div>
+
+                      <span>
+                        Series / League
+                      </span>
+
+                      <strong>
+                        {seriesName}
+                      </strong>
+
+                    </div>
+
+
+
+                    <div>
+
+                      <span>
+                        Format
+                      </span>
+
+                      <strong>
+                        {matchFormat}
+                      </strong>
+
+                    </div>
+
+
+
+                    <div>
+
+                      <span>
+                        Status
+                      </span>
+
+                      <strong>
+                        {formatStatus()}
+                      </strong>
+
+                    </div>
+
+
+
+                    <div>
+
+                      <span>
+                        Date / Time
+                      </span>
+
+                      <strong>
+
+                        {
+                          formatDate(
+                            match?.kickoff_utc ||
+                            match?.date ||
+                            match?.start_date
+                          )
+                        }
+
+                      </strong>
+
+                    </div>
+
+
+
+                    <div>
+
+                      <span>
+                        Venue
+                      </span>
+
+                      <strong>
+                        {venue}
+                      </strong>
+
+                    </div>
+
+
+
+                    {
+                      city &&
+                      (
+
+                        <div>
+
+                          <span>
+                            City
+                          </span>
+
+                          <strong>
+                            {city}
+                          </strong>
+
+                        </div>
+
+                      )
+                    }
+
+
+
+                    <div>
+
+                      <span>
+                        Match ID
+                      </span>
+
+                      <strong>
+                        {matchId}
+                      </strong>
+
+                    </div>
+
+
+                  </div>
+
+
                 </div>
 
-                <div>
-                  <span>Format</span>
-                  <strong>{header.format || "-"}</strong>
-                </div>
 
-                <div>
-                  <span>State</span>
-                  <strong>{header.state || "-"}</strong>
-                </div>
 
-                <div>
-                  <span>Venue</span>
-                <strong>{venue}</strong>
-                </div>
-              </div>
+                {/* ===========================================
+                    INNINGS SCORECARD
+                =========================================== */}
 
-              {header.toss && (
-                <div className="match-toss-box">
-                  <span>Toss</span>
-                  <strong>{header.toss}</strong>
-                </div>
-              )}
-            </section>
-<section className="dashboard-panel match-info-panel">
-  <div className="panel-heading">
-    <div>
-      <h2>📍 Match Information</h2>
-      <p>Series, venue and match officials.</p>
-    </div>
-  </div>
+                {
+                  Array.isArray(innings) &&
+                  innings.length > 0 &&
+                  (
 
-  <div className="match-information-grid">
-    <div>
-      <span>Series</span>
-      <strong>{seriesName}</strong>
-    </div>
-
-    <div>
-      <span>Venue</span>
-      <strong>{venue}</strong>
-    </div>
-
-    <div>
-      <span>Ground</span>
-      <strong>{ground}</strong>
-    </div>
-
-    <div>
-      <span>City</span>
-      <strong>{city}</strong>
-    </div>
-
-    <div>
-      <span>Umpires</span>
-      <strong>{umpires}</strong>
-    </div>
-
-    <div>
-      <span>Match Referee</span>
-      <strong>{referee}</strong>
-    </div>
-  </div>
-</section>
-            <section className="dashboard-panel match-innings-panel">
-              <div className="panel-heading">
-                <div>
-                  <h2>Innings Summary</h2>
-                  <p>Current match scores and innings details.</p>
-                </div>
-              </div>
-
-              {innings.length === 0 ? (
-                <div className="empty-match-state">
-                  <h3>No innings information available</h3>
-                </div>
-              ) : (
-                <div className="innings-grid">
-                  {innings.map((inning, index) => (
-                    <article
-                      className="innings-card"
-                      key={inning.innings_id || index}
+                    <div
+                      style={{
+                        marginTop: "35px"
+                      }}
                     >
-                      <div className="innings-card-header">
-                        <span>
-                          {inning.innings_name ||
-                            `${index + 1}${getOrdinalSuffix(index + 1)} Innings`}
-                        </span>
 
-                        <span>{inning.bat_team || "Team"}</span>
+
+                      <h2>
+                        📊 Scorecard
+                      </h2>
+
+
+                      <div
+
+                        className="team-result-grid"
+
+                        style={{
+                          marginTop: "18px"
+                        }}
+
+                      >
+
+
+                        {
+                          innings.map(
+                            (
+                              inning,
+                              index
+                            ) => (
+
+                              <div
+                                key={`inning-${index}`}
+                              >
+
+
+                                <span>
+
+                                  {
+                                    inning?.team_name ||
+                                    inning?.team ||
+                                    `Innings ${index + 1}`
+                                  }
+
+                                </span>
+
+
+                                <strong>
+
+                                  {
+                                    inning?.score ||
+                                    (
+                                      inning?.runs !== undefined
+                                        ? `${inning.runs}${
+                                            inning?.wickets !== undefined
+                                              ? `/${inning.wickets}`
+                                              : ""
+                                          }${
+                                            inning?.overs !== undefined
+                                              ? ` (${inning.overs} ov)`
+                                              : ""
+                                          }`
+                                        : "-"
+                                    )
+                                  }
+
+                                </strong>
+
+
+                              </div>
+
+                            )
+                          )
+                        }
+
+
                       </div>
 
-                      <div className="innings-score">
-                        <strong>
-                          {inning.score ?? "-"}
-                          {inning.wickets !== undefined
-                            ? `/${inning.wickets}`
-                            : ""}
-                        </strong>
 
-                        <span>
-                          {inning.overs !== undefined
-                            ? `${inning.overs} overs`
-                            : ""}
-                        </span>
+                    </div>
+
+                  )
+                }
+
+
+
+                {/* ===========================================
+                    BATTING
+                =========================================== */}
+
+                {
+                  battingRows.length > 0 &&
+                  (
+
+                    <div
+                      style={{
+                        marginTop: "35px"
+                      }}
+                    >
+
+
+                      <h2>
+                        🏏 Batting
+                      </h2>
+
+
+                      <div
+                        style={{
+                          overflowX: "auto",
+                          marginTop: "18px"
+                        }}
+                      >
+
+
+                        <table
+                          style={{
+                            width: "100%"
+                          }}
+                        >
+
+
+                          <thead>
+
+                            <tr>
+
+                              <th>Batter</th>
+
+                              <th>R</th>
+
+                              <th>B</th>
+
+                              <th>4s</th>
+
+                              <th>6s</th>
+
+                              <th>SR</th>
+
+                            </tr>
+
+                          </thead>
+
+
+
+                          <tbody>
+
+
+                            {
+                              battingRows.map(
+                                (
+                                  player,
+                                  index
+                                ) => (
+
+                                  <tr
+                                    key={`bat-${index}`}
+                                  >
+
+
+                                    <td>
+
+                                      {
+                                        player?.name ||
+                                        player?.player_name ||
+                                        player?.batter ||
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.runs ??
+                                        player?.r ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.balls ??
+                                        player?.balls_faced ??
+                                        player?.b ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.fours ??
+                                        player?.["4s"] ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.sixes ??
+                                        player?.["6s"] ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.strike_rate ??
+                                        player?.sr ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                  </tr>
+
+                                )
+                              )
+                            }
+
+
+                          </tbody>
+
+
+                        </table>
+
+
                       </div>
 
-                      <div className="innings-details-grid">
-                        <div>
-                          <span>Batting Team</span>
-                          <strong>{inning.bat_team || "-"}</strong>
-                        </div>
 
-                        <div>
-                          <span>Score</span>
-                          <strong>{inning.score ?? "-"}</strong>
-                        </div>
+                    </div>
 
-                        <div>
-                          <span>Wickets</span>
-                          <strong>{inning.wickets ?? "-"}</strong>
-                        </div>
+                  )
+                }
 
-                        <div>
-                          <span>Overs</span>
-                          <strong>{inning.overs ?? "-"}</strong>
-                        </div>
+
+
+                {/* ===========================================
+                    BOWLING
+                =========================================== */}
+
+                {
+                  bowlingRows.length > 0 &&
+                  (
+
+                    <div
+                      style={{
+                        marginTop: "35px"
+                      }}
+                    >
+
+
+                      <h2>
+                        🎯 Bowling
+                      </h2>
+
+
+                      <div
+                        style={{
+                          overflowX: "auto",
+                          marginTop: "18px"
+                        }}
+                      >
+
+
+                        <table
+                          style={{
+                            width: "100%"
+                          }}
+                        >
+
+
+                          <thead>
+
+
+                            <tr>
+
+                              <th>Bowler</th>
+
+                              <th>O</th>
+
+                              <th>R</th>
+
+                              <th>W</th>
+
+                              <th>Econ</th>
+
+                            </tr>
+
+
+                          </thead>
+
+
+
+                          <tbody>
+
+
+                            {
+                              bowlingRows.map(
+                                (
+                                  player,
+                                  index
+                                ) => (
+
+                                  <tr
+                                    key={`bowl-${index}`}
+                                  >
+
+
+                                    <td>
+
+                                      {
+                                        player?.name ||
+                                        player?.player_name ||
+                                        player?.bowler ||
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.overs ??
+                                        player?.o ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.runs ??
+                                        player?.runs_conceded ??
+                                        player?.r ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.wickets ??
+                                        player?.w ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                    <td>
+
+                                      {
+                                        player?.economy ??
+                                        player?.economy_rate ??
+                                        player?.econ ??
+                                        "-"
+                                      }
+
+                                    </td>
+
+
+                                  </tr>
+
+                                )
+                              )
+                            }
+
+
+                          </tbody>
+
+
+                        </table>
+
+
                       </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
-            {live && Object.keys(live).length > 0 && (
-  <section className="dashboard-panel live-score-panel">
-    <div className="panel-heading">
-      <div>
-        <h2>Live Match Situation</h2>
-        <p>Current batters, bowlers and match progress.</p>
-      </div>
-    </div>
 
-    <div className="live-score-grid">
-      <div className="live-score-main">
-        <span>Current Score</span>
-        <strong>
-  {currentInnings.score ?? "-"}
-  {currentInnings.wickets !== undefined
-    ? `/${currentInnings.wickets}`
-    : ""}
-</strong>
-        <p>{live.status || header.status || ""}</p>
-      </div>
 
-      <div>
-        <span>Target</span>
-        <strong>{target ?? "-"}</strong>
-      </div>
+                    </div>
 
-      <div>
-        <span>Runs Needed</span>
-        <strong>
-  {matchState === "COMPLETED"
-    ? "-"
-    : runsNeeded ?? "-"}
-</strong>
-      </div>
+                  )
+                }
 
-      <div>
-        <span>Overs Remaining</span>
-        <strong>
-  {matchState === "COMPLETED"
-    ? "-"
-    : oversRemaining ?? "-"}
-</strong>
-      </div>
-<div>
-  <span>Current Run Rate</span>
-  <strong>{currentRunRate ?? "-"}</strong>
-</div>
 
-<div>
-  <span>Required Run Rate</span>
-  <strong>
-    {matchState === "COMPLETED"
-      ? "-"
-      : requiredRunRate ?? "-"}
-  </strong>
-</div>
+                {/* No umpire / referee sections */}
 
-<div>
-  <span>Pressure</span>
-  <strong>{pressure}</strong>
-</div>
-      <div>
-        <span>Partnership</span>
-        <strong>{partnership.runs ?? "-"} runs</strong>
-      </div>
 
-      <div>
-        <span>Last Wicket</span>
-        <strong>{live.last_wicket || "-"}</strong>
-      </div>
-    </div>
+              </>
 
-    <h3 className="scorecard-subheading">Current Batters</h3>
+            )
+          }
 
-    <div className="scorecard-table-wrapper">
-      <table className="scorecard-table">
-        <thead>
-          <tr>
-            <th>Batter</th>
-            <th>Runs</th>
-            <th>Balls</th>
-            <th>4s</th>
-            <th>6s</th>
-            <th>Strike Rate</th>
-          </tr>
-        </thead>
 
-        <tbody>
-          {[striker, nonStriker].map((player, index) => (
-            <tr key={player.id || index}>
-              <td>{player.name || "-"}</td>
-              <td>{player.runs ?? "-"}</td>
-              <td>{player.balls ?? "-"}</td>
-              <td>{player.fours ?? "-"}</td>
-              <td>{player.sixes ?? "-"}</td>
-              <td>{player.strike_rate ?? "-"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        </section>
 
-    <h3 className="scorecard-subheading">Current Bowlers</h3>
 
-<div className="scorecard-table-wrapper">
-  <table className="scorecard-table">
-    <thead>
-      <tr>
-        <th>Bowler</th>
-        <th>Overs</th>
-        <th>Maidens</th>
-        <th>Runs</th>
-        <th>Wickets</th>
-        <th>Economy</th>
-      </tr>
-    </thead>
-
-    <tbody>
-      <tr>
-        <td>{live?.bowler_striker?.name || "-"}</td>
-        <td>{live?.bowler_striker?.overs ?? "-"}</td>
-        <td>{live?.bowler_striker?.maidens ?? "-"}</td>
-        <td>{live?.bowler_striker?.runs ?? "-"}</td>
-        <td>{live?.bowler_striker?.wickets ?? "-"}</td>
-        <td>{live?.bowler_striker?.economy ?? "-"}</td>
-      </tr>
-
-      <tr>
-        <td>{live?.bowler_non_striker?.name || "-"}</td>
-        <td>{live?.bowler_non_striker?.overs ?? "-"}</td>
-        <td>{live?.bowler_non_striker?.maidens ?? "-"}</td>
-        <td>{live?.bowler_non_striker?.runs ?? "-"}</td>
-        <td>{live?.bowler_non_striker?.wickets ?? "-"}</td>
-        <td>{live?.bowler_non_striker?.economy ?? "-"}</td>
-      </tr>
-    </tbody>
-  </table>
-</div>
-  </section>
-)}
-<section className="dashboard-panel ai-insight-panel">
-  <div className="panel-heading">
-    <div>
-      <h2>🤖 CricVision AI Insight</h2>
-      <p>Automated analysis based on the current match situation.</p>
-    </div>
-  </div>
-
-  <div className="ai-insight-box">
-    <strong>{aiInsight}</strong>
-  </div>
-</section>
-          </>
-        )}
       </main>
+
+
     </div>
+
   );
+
 }
 
-function getOrdinalSuffix(number) {
-  if (number === 1) return "st";
-  if (number === 2) return "nd";
-  if (number === 3) return "rd";
-  return "th";
-}
 
 export default MatchDetails;
