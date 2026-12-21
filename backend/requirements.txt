@@ -7,3 +7,4 @@ psycopg2-binary
 scikit-learn
 requests
 python-dotenv
+psycopg[binary]
