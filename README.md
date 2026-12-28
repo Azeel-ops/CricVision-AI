@@ -4,7 +4,9 @@
 
 \## AI-Powered Cricket Data Analytics Platform
 
-> **Live Demo:** *Deployment URL coming soon — replace this line with your live Render URL after deploying (e.g., `https://your-app.onrender.com`).*
+> **Live Demo:** [https://cricvision-ai.onrender.com](https://cricvision-ai.onrender.com)
+>
+> *(Free-tier note: if the server was idle for 15 minutes, the first load takes ~50 seconds to wake up.)*
 >
 > **One-click deploy:** [Deploy to Render](https://render.com/deploy?repo=https://github.com/Azeel-ops/CricVision-AI) (deploys the React frontend, FastAPI backend, and PostgreSQL database from `render.yaml`)
 
