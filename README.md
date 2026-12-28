@@ -4,6 +4,10 @@
 
 \## AI-Powered Cricket Data Analytics Platform
 
+> **Live Demo:** *Deployment URL coming soon — replace this line with your live Render URL after deploying (e.g., `https://your-app.onrender.com`).*
+>
+> **One-click deploy:** [Deploy to Render](https://render.com/deploy?repo=https://github.com/Azeel-ops/CricVision-AI) (deploys the React frontend, FastAPI backend, and PostgreSQL database from `render.yaml`)
+
 
 
 CricVision AI is a cricket analytics application designed to analyze real historical cricket data and provide statistical and AI-assisted insights for teams, players, venues, matchups, and historical matches.
@@ -650,111 +654,64 @@ CricVision-AI
 
 
 
-🚀 How to Run CricVision AI
+🚀 How to Run CricVision AI (Unified Single URL)
 
-CricVision AI requires the PostgreSQL database, backend server, and frontend development server.
+CricVision AI now serves the React frontend, FastAPI backend, and PostgreSQL-connected API from **one single URL**:
 
-
-
-Step 1 — PostgreSQL
-
-Make sure PostgreSQL is running and the CricVision database is available.
-
-
-
-Database used:
-
-
-
-
-
-cricvision\_db
-
-Step 2 — Start Backend
-
-Open a terminal.
-
-
-
-Run:
-
-
-
-PowerShell
-
-
-
-cd C:\\Users\\User\\OneDrive\\Desktop\\CricVision-AI\\backend
-
-Then:
-
-
-
-PowerShell
-
-
-
-python -m uvicorn main:app --host 127.0.0.1 --port 8083
-
-Wait until the terminal displays:
-
-
-
-
-
-Application startup complete.
-
-Backend address:
-
-
-
-
-
+```text
 http://127.0.0.1:8083
+```
 
-Keep this terminal running.
+Step 1 — Configure `.env`
 
+Make sure PostgreSQL is running and `.env` in the project root defines `DATABASE_URL` (see `.env.example`):
 
+```env
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@127.0.0.1:5432/cricvision_db
+```
 
-Step 3 — Start Frontend
+Step 2 — Start Unified Server
 
-Open another terminal.
+From the project root (`C:\Users\User\OneDrive\Desktop\CricVision-AI`), run:
 
+```powershell
+.\start.ps1
+```
 
+This automatically:
+1. Checks that `DATABASE_URL` is configured
+2. Checks whether PostgreSQL is running
+3. Builds the React frontend (`frontend/dist`) if missing or outdated (pass `-Rebuild` to force)
+4. Starts FastAPI serving both the UI and `/api/*` endpoints at `http://127.0.0.1:8083`
 
-Run:
+Useful URLs:
+- Application: `http://127.0.0.1:8083`
+- API Health & DB Status: `http://127.0.0.1:8083/api/health`
+- API Docs: `http://127.0.0.1:8083/docs`
 
+*(Optional development mode with hot reload: run `.\start.ps1` in one terminal and `npm run dev` inside `frontend/` in another — Vite proxies `/api` to `http://127.0.0.1:8083`.)*
 
+### 🌐 Deploy Public Single URL (Render + PostgreSQL)
 
-PowerShell
+To share a live working URL from your GitHub repository (instead of localhost):
 
+1. Push this repository (including `Dockerfile` and `render.yaml`) to GitHub: `https://github.com/Azeel-ops/CricVision-AI`.
+2. Open [Render](https://render.com), click **New + → Blueprint**, and select your `CricVision-AI` GitHub repo.
+3. Render automatically creates:
+   - **`cricvision-ai`**: one Docker web service serving both the React frontend and FastAPI `/api/*` backend.
+   - **`cricvision-db`**: a managed PostgreSQL database auto-linked via `DATABASE_URL`.
+4. (Optional) Add `CRICLIVE_API_KEY` and `BIGBALLS_API_KEY` in the Render service **Environment** settings for live matches.
+5. Copy your local PostgreSQL data into Render's `cricvision-db` (using the **External Database URL** from Render):
 
+   ```powershell
+   & "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -h 127.0.0.1 -U postgres -d cricvision_db -Fc -f cricvision_db.dump
+   & "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" --no-owner --no-acl -d "RENDER_EXTERNAL_DATABASE_URL" cricvision_db.dump
+   ```
 
-cd C:\\Users\\User\\OneDrive\\Desktop\\CricVision-AI\\frontend
+6. Delete `cricvision_db.dump` when finished (do not commit database dumps).
+7. Open the generated `https://...onrender.com` URL and paste it at the top of this README so anyone viewing your GitHub repo can open the live app in one click!
 
-Then:
-
-
-
-PowerShell
-
-
-
-npm run dev
-
-Vite will display a local address such as:
-
-
-
-
-
-http://localhost:5175/
-
-The exact port may change if another Vite server is already using the previous port.
-
-
-
-Open the Local URL displayed by Vite.
+*(Note: Because the raw `datasets/cricksheet` JSON folder is ~3.7 GB and excluded from git/Docker, `/api/stats` automatically falls back to counting rows in PostgreSQL `matches`. Aggregated analytics, AI Insights, What-If, Teams, Players, Venues, Head-to-Head, and Match Archive search all run from PostgreSQL; raw ball-by-ball JSON scorecards require the local JSON files.)*
 
 
 

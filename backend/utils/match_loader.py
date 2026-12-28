@@ -1,7 +1,9 @@
 import os
 import json
+from pathlib import Path
 
-DATASET_FOLDER = "../datasets/cricksheet"
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+DATASET_FOLDER = str(BASE_DIR / "datasets" / "cricksheet")
 
 
 def load_all_matches(limit=None):
