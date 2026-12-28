@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException
@@ -27,11 +28,18 @@ app = FastAPI(title="CricVision AI")
 
 
 # ============================================================
-# CORS (supports both single-URL origin and Vite dev server)
+# CORS (supports single-URL origin, localhost dev, and ALLOWED_ORIGINS)
 # ============================================================
+
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
+    allow_origins=allowed_origins,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_credentials=True,
     allow_methods=["*"],
@@ -53,6 +61,13 @@ def api_home():
         "project": "CricVision AI",
         "status": "Backend is running successfully!",
     }
+
+
+@api_router.get("/ping")
+def ping():
+    # Lightweight DB-free keep-alive endpoint so uptime monitors
+    # do not wake a serverless PostgreSQL database unnecessarily.
+    return {"status": "ok"}
 
 
 @api_router.get("/about")

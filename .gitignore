@@ -31,6 +31,8 @@ datasets/
 *.sqlite
 *.sqlite3
 *.sql
+!database/schema.sql
+!database/seed_demo.sql
 *.dump
 *.backup
 
